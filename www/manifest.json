@@ -1,0 +1,27 @@
+{
+  "name": "متكامل برو — نظام الحسابات والمخزون والجرد والباركود",
+  "short_name": "متكامل برو",
+  "description": "برنامج حسابي متكامل لكل الأنشطة التجارية والمحلات والمكتبات يعمل بدون إنترنت",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#0b1220",
+  "theme_color": "#0b5d56",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
