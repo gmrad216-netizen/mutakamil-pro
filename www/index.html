@@ -224,6 +224,15 @@
     .main { padding: 12px 12px 92px; }
   }
 
+    /* Crisp Invoice Table (fits phone cleanly) */
+  .inv-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+  .inv-tbl th { background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 800; padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+  .inv-tbl th.c, .inv-tbl td.c { text-align: center; }
+  .inv-tbl th.l, .inv-tbl td.l { text-align: left; }
+  .inv-tbl td { padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .inv-tbl tbody tr:last-child td { border-bottom: 1px solid var(--border); }
+  .inv-tbl tfoot td { background: var(--bg); font-weight: 900; padding: 8px 6px; }
+
   #print-area { display: none; }
   @media print {
     body > *:not(#print-area) { display: none !important; }
@@ -564,7 +573,8 @@
         <div class="row">
           <button class="btn success" id="btn-backup-export" type="button">⬇️ تصدير نسخة JSON</button>
           <label class="btn secondary" style="cursor:pointer;">⬆️ استعادة JSON<input type="file" id="inp-backup-import" accept=".json" style="display:none;" /></label>
-          <button class="btn danger sm" id="btn-reset-demo" type="button">🗑️ إعادة ضبط</button>
+          <button class="btn amber sm" id="btn-clear-demo-only" type="button">🧹 حذف البيانات التجريبية فقط</button>
+          <button class="btn danger sm" id="btn-reset-demo" type="button">🗑️ تصفير كل شيء</button>
         </div>
       </div>
     </section>
@@ -644,22 +654,13 @@ function barcodeSVG(text) {
 // === STATE & STORAGE ===
 const STORE_KEY = 'mutakamil_pro_db_v1';
 const defaultDB = () => ({
-  settings: { shopName: 'متكامل برو', phone: '770000000', currency: 'YER', rateSAR: 140, rateUSD: 535, paper: '80mm', dark: true },
-  categories: ['قرطاسية', 'مكتبية', 'حقائب', 'ألعاب', 'بقالة', 'إلكترونيات', 'عام'],
-  products: [
-    { id: 'p1', barcode: '6281001001', name: 'دفتر مدرسي 100 ورقة', cat: 'قرطاسية', cost: 250, price: 350, qty: 45, minQty: 10 },
-    { id: 'p2', barcode: '6281001002', name: 'قلم حبر أزرق جاف', cat: 'قرطاسية', cost: 80, price: 150, qty: 120, minQty: 20 },
-    { id: 'p3', barcode: '6281001003', name: 'علبة ألوان خشبية 12 لون', cat: 'مكتبية', cost: 600, price: 850, qty: 18, minQty: 8 },
-    { id: 'p4', barcode: '6281001004', name: 'ورق طباعة A4 (500 ورقة)', cat: 'مكتبية', cost: 2100, price: 2500, qty: 6, minQty: 10 },
-    { id: 'p5', barcode: '6281001005', name: 'حقيبة مدرسية متوسطة', cat: 'حقائب', cost: 3500, price: 4800, qty: 9, minQty: 5 },
-  ],
-  people: [
-    { id: 'c1', type: 'customer', name: 'أحمد محمد (عميل دائم)', phone: '771234567', balance: 4500 },
-    { id: 's1', type: 'supplier', name: 'شركة النور للتوريدات', phone: '777111222', balance: 12000 },
-  ],
+  settings: { shopName: 'متكامل برو', phone: '', currency: 'YER', rateSAR: 140, rateUSD: 535, paper: '80mm', dark: true },
+  categories: ['عام', 'مكتبية', 'قرطاسية', 'إلكترونيات', 'ألعاب', 'بقالة', 'ملابس'],
+  products: [],
+  people: [],
   sales: [],
   returns: [],
-  cash: [{ id: 'k1', date: new Date().toISOString().slice(0,10), type: 'expense', note: 'أكياس تغليف', amt: 500 }],
+  cash: [],
   audits: [],
   auth: { pinEnabled: false, ownerPin: '1234', cashierPin: '0000' },
   nextInv: 1001
@@ -1018,14 +1019,36 @@ function getInvoiceReturnStatus(sale) {
 window.printInvoice = (id) => {
   const s = DB.sales.find(x => x.id === id); if (!s) return;
   const w = DB.settings.paper === '80mm' ? 'max-width:300px;margin:0 auto;' : '';
+  const totalQty = (s.items || []).reduce((a, b) => a + (Number(b.qty) || 0), 0);
+  const rows = (s.items || []).map(i => `<tr>
+    <td style="padding:5px;border:1px solid #444;">${esc(i.name)}</td>
+    <td style="padding:5px;border:1px solid #444;text-align:center;">${fmtMoney(i.price)}</td>
+    <td style="padding:5px;border:1px solid #444;text-align:center;">${i.qty}</td>
+    <td style="padding:5px;border:1px solid #444;text-align:left;font-weight:bold;">${fmtMoney((Number(i.qty)||0)*(Number(i.price)||0))}</td>
+  </tr>`).join('');
   document.getElementById('print-area').innerHTML = `<div dir="rtl" style="font-family:Tahoma,Arial;${w}padding:12px;">
     <h2 style="text-align:center;margin:0;">${esc(DB.settings.shopName)}</h2>
-    <p style="text-align:center;font-size:12px;margin:4px 0 10px;">هاتف: ${esc(DB.settings.phone)}<br>فاتورة رقم #${s.no} — ${s.date}</p>
-    <p style="font-size:12px;">العميل: <b>${esc(s.custName)}</b> (${s.payType==='credit'?'آجل':'نقدي'})</p>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="border-bottom:1px solid #000;"><th>الصنف</th><th>ك</th><th>سعر</th><th>إجمالي</th></tr></thead>
-    <tbody>${s.items.map(i => `<tr style="border-bottom:1px dashed #999;"><td>${esc(i.name)}</td><td>${i.qty}</td><td>${i.price}</td><td>${i.qty*i.price}</td></tr>`).join('')}</tbody></table>
-    ${s.disc ? `<p style="font-size:12px;text-align:left;">الخصم: ${fmtMoney(s.disc)}</p>` : ''}
-    <h3 style="text-align:left;border-top:1.5px solid #000;padding-top:6px;">الإجمالي: ${fmtMoney(s.total)}</h3></div>`;
+    <p style="text-align:center;font-size:12px;margin:4px 0 10px;">هاتف: ${esc(DB.settings.phone || '—')}<br>فاتورة رقم #${s.no} — ${s.date}</p>
+    <p style="font-size:12px;margin:4px 0 8px;">العميل: <b>${esc(s.custName || 'عميل نقدي')}</b> (${s.payType==='credit'?'آجل':'نقدي'})</p>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="background:#eee;">
+        <th style="padding:5px;border:1px solid #444;text-align:right;">الصنف</th>
+        <th style="padding:5px;border:1px solid #444;text-align:center;">السعر</th>
+        <th style="padding:5px;border:1px solid #444;text-align:center;">الكمية</th>
+        <th style="padding:5px;border:1px solid #444;text-align:left;">الإجمالي</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot>
+        ${Number(s.disc)>0 ? `<tr><td colspan="3" style="padding:5px;border:1px solid #444;">الخصم</td><td style="padding:5px;border:1px solid #444;text-align:left;">-${fmtMoney(s.disc)}</td></tr>` : ''}
+        <tr style="background:#f5f5f5;font-weight:bold;">
+          <td colspan="2" style="padding:6px;border:1px solid #444;">الإجمالي الكلي</td>
+          <td style="padding:6px;border:1px solid #444;text-align:center;">${totalQty} قطعة</td>
+          <td style="padding:6px;border:1px solid #444;text-align:left;">${fmtMoney(s.total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+    <p style="text-align:center;font-size:11px;margin-top:12px;">شكراً لتعاملكم معنا ✨</p>
+  </div>`;
   window.print();
 };
 window.waInvoice = (id) => {
@@ -1082,19 +1105,49 @@ function renderInvoices() {
   document.getElementById('sales-log-cards').innerHTML = list.map(s => {
     const rs = getInvoiceReturnStatus(s);
     const rsBadge = rs==='full' ? '<span class="badge b-bad">مرتجع كلي</span>' : (rs==='partial' ? '<span class="badge b-warn">مرتجع جزئي</span>' : '');
-    const itemsTxt = (s.items || []).map(i => `${esc(i.name)} ×${i.qty}`).join('، ');
+    const totalQty = (s.items || []).reduce((a, b) => a + (Number(b.qty) || 0), 0);
+    const rowsHtml = (s.items || []).map(i => {
+      const q = Number(i.qty) || 0;
+      const pr = Number(i.price) || 0;
+      return `<tr>
+        <td style="font-weight:700;">${esc(i.name)}</td>
+        <td class="c num">${fmtMoney(pr)}</td>
+        <td class="c num">${q}</td>
+        <td class="l num" style="font-weight:800;">${fmtMoney(q * pr)}</td>
+      </tr>`;
+    }).join('');
+    const discRow = (Number(s.disc) > 0)
+      ? `<tr><td colspan="3" style="color:var(--accent); font-weight:700;">الخصم</td><td class="l num" style="color:var(--accent); font-weight:800;">-${fmtMoney(s.disc)}</td></tr>`
+      : '';
     return `<div class="card">
       <div class="between">
-        <div><strong>فاتورة #${s.no}</strong> <span class="muted">• ${s.date}</span></div>
-        <strong class="num" style="color:var(--primary); font-size:16px;">${fmtMoney(s.total)}</strong>
+        <div><strong style="font-size:15px;">فاتورة #${s.no}</strong> <span class="muted">• ${s.date}</span></div>
+        <span class="badge ${s.payType==='credit'?'b-warn':'b-ok'}">${s.payType==='credit'?'آجل':'نقدي'}</span>
       </div>
       <div class="row mt-2" style="gap:6px;">
-        <span class="badge ${s.payType==='credit'?'b-warn':'b-ok'}">${s.payType==='credit'?'آجل':'نقدي'}</span>
-        <span class="muted">${esc(s.custName)}</span>
+        <span class="muted">العميل: <b>${esc(s.custName || 'عميل نقدي')}</b></span>
         ${rsBadge}
-        ${isCashier() ? '' : `<span class="badge b-info">ربح: ${fmtMoney(s.profit)}</span>`}
+        ${isCashier() ? '' : `<span class="badge b-info">الربح: ${fmtMoney(s.profit)}</span>`}
       </div>
-      <div class="muted mt-2">${itemsTxt}</div>
+      <table class="inv-tbl">
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th class="c">السعر</th>
+            <th class="c">الكمية</th>
+            <th class="l">الإجمالي</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          ${discRow}
+          <tr>
+            <td colspan="2">الإجمالي الكلي</td>
+            <td class="c num" style="color:var(--muted);">${totalQty} قطعة</td>
+            <td class="l num" style="color:var(--primary); font-size:14.5px;">${fmtMoney(s.total)}</td>
+          </tr>
+        </tfoot>
+      </table>
       <div class="row mt-3">
         <button class="btn secondary sm" onclick="printInvoice('${s.id}')">🖨️ طباعة</button>
         <button class="btn success sm" onclick="waInvoice('${s.id}')">واتساب</button>
@@ -1109,6 +1162,25 @@ document.getElementById('btn-export-sales').onclick = () => {
 };
 
 // === 4. PRODUCTS & CATEGORIES (CLEAN CARDS + CATEGORY MANAGER) ===
+function getSoldStatsForProduct(prodId) {
+  const td = todayISO();
+  let todaySold = 0, totalSold = 0;
+  DB.sales.forEach(s => (s.items || []).forEach(it => {
+    if (it.id === prodId) {
+      const q = Number(it.qty) || 0;
+      totalSold += q;
+      if (s.date === td) todaySold += q;
+    }
+  }));
+  DB.returns.forEach(r => (r.items || []).forEach(it => {
+    if (it.id === prodId) {
+      const q = Number(it.qty) || 0;
+      totalSold = Math.max(0, totalSold - q);
+      if (r.date === td) todaySold = Math.max(0, todaySold - q);
+    }
+  }));
+  return { todaySold, totalSold };
+}
 function renderInv() {
   const cats = ['الكل', ...DB.categories];
   document.getElementById('inv-cat-chips').innerHTML = cats.map(c =>
@@ -1121,7 +1193,9 @@ function renderInv() {
     (!q || p.name.toLowerCase().includes(q) || (p.barcode||'').includes(q))
   );
   document.getElementById('inv-count-txt').textContent = `${list.length} صنف في "${invCatFilter}"`;
-  document.getElementById('inv-cards').innerHTML = list.map(p => `
+  document.getElementById('inv-cards').innerHTML = list.map(p => {
+    const st = getSoldStatsForProduct(p.id);
+    return `
     <div class="card">
       <div class="between">
         <div style="min-width:0; flex:1;">
@@ -1131,19 +1205,24 @@ function renderInv() {
             <span class="muted num" style="font-family:monospace;">${esc(p.barcode)}</span>
           </div>
         </div>
-        <span class="badge ${p.qty<=p.minQty?'b-warn':'b-ok'}" style="font-size:12px;">الكمية: ${p.qty}</span>
+        <span class="badge ${p.qty<=p.minQty?'b-warn':'b-ok'}" style="font-size:12px;">المتبقي: ${p.qty}</span>
       </div>
-      <div class="grid g-2 mt-3" style="grid-template-columns:1fr 1fr; gap:8px;">
-        <div class="item-card" style="padding:8px 10px;"><div class="kpi-label">سعر البيع</div><strong class="num" style="color:var(--primary); font-size:15px;">${fmtMoney(p.price)}</strong></div>
-        <div class="item-card" style="padding:8px 10px;"><div class="kpi-label">سعر الشراء</div><strong class="num" style="font-size:15px;">${isCashier()?'🔒 •••':fmtMoney(p.cost)}</strong></div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px; text-align:center;">
+        <div class="item-card" style="padding:7px 4px;"><div class="muted" style="font-size:10.5px;">المتبقي</div><strong class="num" style="color:${p.qty<=p.minQty?'var(--danger)':'var(--primary)'}; font-size:15px;">${p.qty}</strong></div>
+        <div class="item-card" style="padding:7px 4px;"><div class="muted" style="font-size:10.5px;">مباع اليوم</div><strong class="num" style="color:var(--accent); font-size:15px;">${st.todaySold}</strong></div>
+        <div class="item-card" style="padding:7px 4px;"><div class="muted" style="font-size:10.5px;">إجمالي المباع</div><strong class="num" style="color:var(--success); font-size:15px;">${st.totalSold}</strong></div>
+      </div>
+      <div class="grid g-2 mt-2" style="grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="item-card" style="padding:8px 10px;"><div class="kpi-label">سعر البيع</div><strong class="num" style="color:var(--primary); font-size:14.5px;">${fmtMoney(p.price)}</strong></div>
+        <div class="item-card" style="padding:8px 10px;"><div class="kpi-label">سعر الشراء</div><strong class="num" style="font-size:14.5px;">${isCashier()?'🔒 •••':fmtMoney(p.cost)}</strong></div>
       </div>
       <div class="row mt-3">
         ${isCashier() ? '' : `<button class="btn sm" onclick="editProd('${p.id}')">✏️ تعديل</button>`}
         <button class="btn secondary sm" onclick="quickLabel('${p.id}')">🏷️ باركود</button>
         ${isCashier() ? '' : `<button class="btn danger sm" onclick="delProd('${p.id}')">🗑️ حذف</button>`}
       </div>
-    </div>
-  `).join('') || '<div class="card muted" style="text-align:center;">لا توجد أصناف في هذه الفئة</div>';
+    </div>`;
+  }).join('') || '<div class="card muted" style="text-align:center; padding:18px;">لا توجد أصناف بعد — اضغط <b>➕ صنف جديد</b> لإضافة أول بضاعة لك.</div>';
 }
 document.getElementById('inv-search').oninput = renderInv;
 
@@ -1549,9 +1628,22 @@ document.getElementById('inp-backup-import').onchange = (e) => {
   };
   r.readAsText(f);
 };
+
+document.getElementById('btn-clear-demo-only').onclick = () => {
+  const demoProds = new Set(['p1','p2','p3','p4','p5']);
+  const demoPeople = new Set(['c1','s1']);
+  const demoCash = new Set(['k1']);
+  const beforeP = DB.products.length, beforePe = DB.people.length, beforeC = DB.cash.length;
+  DB.products = DB.products.filter(p => !demoProds.has(p.id));
+  DB.people = DB.people.filter(p => !demoPeople.has(p.id));
+  DB.cash = DB.cash.filter(k => !demoCash.has(k.id));
+  const removed = (beforeP - DB.products.length) + (beforePe - DB.people.length) + (beforeC - DB.cash.length);
+  saveDB(); renderAll();
+  toast(removed > 0 ? `✅ تم حذف ${removed} عنصر تجريبي وبقيت بضاعتك محفوظة` : 'لا توجد بيانات تجريبية متبقية');
+};
 document.getElementById('btn-reset-demo').onclick = () => {
   if (!confirm('مسح جميع البيانات وإعادة الضبط؟')) return;
-  localStorage.removeItem(STORE_KEY); DB = defaultDB(); saveDB(); applyTheme(); renderAll(); toast('تمت إعادة الضبط');
+  localStorage.removeItem(STORE_KEY); localStorage.removeItem('tajir_pro_db_v1'); DB = defaultDB(); saveDB(); applyTheme(); renderAll(); toast('تمت إعادة الضبط');
 };
 
 function renderAll() {
