@@ -1,0 +1,15 @@
+{
+  "name": "mutakamil-pro",
+  "version": "1.0.0",
+  "description": "متكامل برو — نظام الحسابات والمخزون والجرد والباركود لكل الأنشطة التجارية",
+  "scripts": {
+    "build": "echo Static app ready in www/"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/android": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}

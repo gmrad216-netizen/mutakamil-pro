@@ -1,0 +1,6 @@
+{
+  "appId": "com.mutakamilpro.app",
+  "appName": "متكامل برو",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
