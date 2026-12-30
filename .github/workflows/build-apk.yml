@@ -33,6 +33,12 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Set App Icon & Camera Permission
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 -c "from pathlib import Path; from PIL import Image; img=Image.open('www/icon-512.png').convert('RGBA'); res=Path('android/app/src/main/res'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [((res/f).mkdir(parents=True,exist_ok=True), img.resize((s,s),Image.LANCZOS).save(res/f/'ic_launcher.png'), img.resize((s,s),Image.LANCZOS).save(res/f/'ic_launcher_round.png')) for f,s in sizes.items()]; [x.unlink() for x in (res/'mipmap-anydpi-v26').glob('*.xml')]"
+          python3 -c "from pathlib import Path; m=Path('android/app/src/main/AndroidManifest.xml'); t=m.read_text(); p='<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n    '; m.write_text(t.replace('<application', p+'<application', 1) if 'android.permission.CAMERA' not in t else t)"
+
       - name: Build Debug APK
         run: |
           cd android
