@@ -201,6 +201,7 @@
   .bnav-btn { flex: 1; font-size: 11px; padding: 6px 4px; gap: 3px; }
   .bnav-btn span.ico { font-size: 19px; }
 
+  #cam-vid::-webkit-media-controls, #cam-vid::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
   /* Print Area */
   #print-area { display: none; }
   @media print {
@@ -1153,33 +1154,48 @@ window.waInvoice = (id) => {
 
 // === CAMERA BARCODE SCANNER (Native BarcodeDetector API when supported) ===
 function openCameraScanner(onCode) {
-  if (!('BarcodeDetector' in window)) {
-    return toast('⚠️ الكاميرا التلقائية غير مدعومة بهذا المتصفح — اكتب الباركود أو استخدم قارئ USB');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return toast('⚠️ الكاميرا غير مدعومة — استخدم قارئ USB أو اكتب الرقم');
   }
+  const hasDetector = ('BarcodeDetector' in window);
   openModal(`
     <h3 style="margin:0 0 10px;">📷 مسح الباركود بالكاميرا</h3>
-    <video id="cam-vid" autoplay playsinline style="width:100%; border-radius:12px; background:#000; max-height:260px;"></video>
-    <div class="muted mt-2" style="text-align:center;">وجّه الكاميرا نحو الباركود...</div>
+    <video id="cam-vid" autoplay playsinline muted style="width:100%; height:240px; object-fit:cover; border-radius:12px; background:#0b1220; display:block;"></video>
+    <div id="cam-status" class="muted mt-2" style="text-align:center;">جاري تشغيل الكاميرا...</div>
     <button class="btn secondary mt-3" style="width:100%;" id="btn-cam-close">إغلاق</button>
   `);
   let stream = null, active = true;
-  const det = new BarcodeDetector({ formats: ['code_128', 'ean_13', 'ean_8', 'upc_a', 'qr_code'] });
+  const det = hasDetector ? new BarcodeDetector({ formats: ['code_128', 'ean_13', 'ean_8', 'upc_a', 'qr_code'] }) : null;
   const stop = () => { active = false; if (stream) stream.getTracks().forEach(t => t.stop()); closeModal(); };
   document.getElementById('btn-cam-close').onclick = stop;
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => {
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(s => {
+    if (!active) { s.getTracks().forEach(t => t.stop()); return; }
     stream = s;
     const v = document.getElementById('cam-vid');
+    const st = document.getElementById('cam-status');
     v.srcObject = s;
+    v.play().catch(() => {});
+    if (!det) {
+      if (st) st.textContent = 'الكاميرا تعمل — لكن المسح التلقائي غير مدعوم في هذا المتصفح، اكتب الرقم أو استخدم قارئ USB';
+      return;
+    }
+    if (st) st.textContent = 'وجّه الكاميرا نحو الباركود...';
     const loop = async () => {
       if (!active) return;
       try {
-        const codes = await det.detect(v);
-        if (codes.length) { const val = codes[0].rawValue; stop(); onCode(val); return; }
+        if (v.readyState >= 2) {
+          const codes = await det.detect(v);
+          if (codes.length) { const val = codes[0].rawValue; stop(); onCode(val); return; }
+        }
       } catch {}
-      setTimeout(loop, 250);
+      setTimeout(loop, 220);
     };
     loop();
-  }).catch(() => { stop(); toast('⚠️ تعذّر فتح الكاميرا'); });
+  }).catch(() => {
+    const st = document.getElementById('cam-status');
+    if (st) st.textContent = '⚠️ اسمح للتطبيق باستخدام الكاميرا من إعدادات الهاتف ثم أعد المحاولة';
+    toast('⚠️ يرجى منح إذن الكاميرا للتطبيق من إعدادات الجوال');
+  });
 }
 document.getElementById('btn-pos-cam').onclick = () => openCameraScanner(code => {
   const p = DB.products.find(x => x.barcode === code);
